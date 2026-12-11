@@ -2,8 +2,10 @@ from agendador import (
     DIAS,
     buscar_sugestoes,
     carregar_rotina,
+    confirmar_sugestao,
     minutos_para_horario,
     obter_intervalos_livres,
+    remover_compromisso,
 )
 
 
@@ -91,31 +93,69 @@ def mostrar_rotina(rotina):
             )
 
 
-def solicitar_atividade(rotina):
-    """Recebe uma atividade e apresenta sugestões de horários."""
+def solicitar_atividade(rotina, pedido=None):
+    """Completa os dados, confirma o pedido e apresenta sugestões."""
+    pedido = pedido or {}
+
     print("\n--- Nova atividade ---")
 
-    nome = input("Nome da atividade: ").strip()
+    nome = pedido.get("nome")
 
-    while not nome:
+    if nome is None:
+        nome = input("Nome da atividade: ").strip()
+
+    while not nome.strip():
         print("O nome não pode ficar vazio.")
         nome = input("Nome da atividade: ").strip()
 
-    duracao = ler_inteiro(
-        "Duração de cada sessão, em minutos: ", 1, 1440
-    )
-    frequencia = ler_inteiro(
-        "Quantas vezes por semana? (1 a 7): ", 1, 7
-    )
+    nome = nome.strip()
 
-    print("\nPeríodo preferido:")
-    print("1 - Manhã (06:00 às 12:00)")
-    print("2 - Tarde (12:00 às 18:00)")
-    print("3 - Noite (18:00 às 24:00)")
-    print("4 - Sem preferência")
+    duracao = pedido.get("duracao")
 
-    escolha = ler_inteiro("Escolha uma opção: ", 1, 4)
-    periodo = OPCOES_PERIODO[escolha]
+    if duracao is None:
+        duracao = ler_inteiro(
+            "Duração de cada sessão, em minutos: ", 1, 1440
+        )
+
+    frequencia = pedido.get("frequencia")
+
+    if frequencia is None:
+        frequencia = ler_inteiro(
+            "Quantas vezes por semana? (1 a 7): ", 1, 7
+        )
+
+    periodo = pedido.get("periodo")
+
+    if periodo is None:
+        print("\nPeríodo preferido:")
+        print("1 - Manhã (06:00 às 12:00)")
+        print("2 - Tarde (12:00 às 18:00)")
+        print("3 - Noite (18:00 às 24:00)")
+        print("4 - Sem preferência")
+
+        escolha = ler_inteiro("Escolha uma opção: ", 1, 4)
+        periodo = OPCOES_PERIODO[escolha]
+
+    nomes_periodos = {
+        "manha": "Manhã",
+        "tarde": "Tarde",
+        "noite": "Noite",
+        "qualquer": "Sem preferência",
+    }
+
+    print("\nConfira os dados antes de buscar:")
+    print(f"Atividade: {nome}")
+    print(f"Duração por sessão: {duracao} minutos")
+    print(f"Frequência semanal: {frequencia}")
+    print(f"Período preferido: {nomes_periodos[periodo]}")
+    print("As sessões serão distribuídas em dias diferentes.")
+    print("O período é uma preferência, não uma restrição obrigatória.")
+
+    confirmacao = input("Os dados estão corretos? (s/n): ").strip().lower()
+
+    if confirmacao != "s":
+        print("Busca cancelada. Faça um novo pedido com os dados corretos.")
+        return
 
     sugestoes = buscar_sugestoes(
         rotina,
@@ -172,8 +212,128 @@ def solicitar_atividade(rotina):
                 f"/{frequencia * 10}"
             )
 
-    print("\nEstas sugestões ainda não foram adicionadas à rotina.")
+    print("\nDigite o número da sugestão que deseja salvar.")
+    print("0 - Cancelar")
 
+    escolha = ler_inteiro("Sua escolha: ", 0, len(sugestoes))
+
+    if escolha == 0:
+        print("Operação cancelada. A rotina não foi alterada.")
+        return
+
+    sugestao_escolhida = sugestoes[escolha - 1]
+
+    try:
+        confirmar_sugestao(rotina, nome, sugestao_escolhida)
+
+    except (OSError, ValueError) as erro:
+        print(f"Não foi possível salvar a atividade: {erro}")
+        return
+
+    print(f"\nAtividade '{nome}' adicionada à rotina!")
+    print("As próximas buscas já considerarão esses horários ocupados.")
+
+def solicitar_remocao(rotina):
+    """Lista os compromissos e pede confirmação antes de remover."""
+    compromissos = rotina["compromissos"]
+
+    if not compromissos:
+        print("\nNão há compromissos cadastrados.")
+        return
+
+    print("\n--- Remover compromisso ---")
+
+    for numero, compromisso in enumerate(compromissos, start=1):
+        dias = ", ".join(
+            NOMES_DIAS[dia] for dia in compromisso["dias"]
+        )
+
+        print(
+            f"{numero} - {compromisso['nome']} | {dias} | "
+            f"{compromisso['inicio']} às {compromisso['fim']}"
+        )
+
+    print("0 - Cancelar")
+
+    escolha = ler_inteiro(
+        "Qual entrada deseja remover? ", 0, len(compromissos)
+    )
+
+    if escolha == 0:
+        print("Operação cancelada.")
+        return
+
+    indice = escolha - 1
+    compromisso = compromissos[indice]
+    dias = ", ".join(NOMES_DIAS[dia] for dia in compromisso["dias"])
+
+    print(f"\nAtividade: {compromisso['nome']}")
+    print(f"Dias: {dias}")
+    print(f"Horário: {compromisso['inicio']} às {compromisso['fim']}")
+    print("A remoção vale para todos os dias desta entrada.")
+
+    confirmacao = input("Confirmar remoção? (s/n): ").strip().lower()
+
+    if confirmacao != "s":
+        print("Operação cancelada. A rotina não foi alterada.")
+        return
+
+    try:
+        removido = remover_compromisso(rotina, indice)
+
+    except (OSError, ValueError) as erro:
+        print(f"Não foi possível remover o compromisso: {erro}")
+        return
+
+    print(f"\nCompromisso '{removido['nome']}' removido!")
+
+def solicitar_atividade_ia(rotina):
+    """Interpreta um pedido escrito e encaminha para o agendador."""
+    print("\n--- Nova atividade com IA ---")
+    print(
+        "Exemplo: Quero fazer inglês duas vezes por semana, "
+        "uma hora e meia por aula, de preferência de manhã."
+    )
+
+    texto = input("\nDescreva o que deseja fazer: ").strip()
+
+    if not texto:
+        print("Pedido vazio. Nenhuma alteração foi realizada.")
+        return
+
+    print("\nInterpretando o pedido...")
+
+    try:
+        # A entrada manual continua disponível mesmo sem as dependências da IA.
+        from interpretador import interpretar_pedido
+
+        pedido = interpretar_pedido(texto)
+
+    except ImportError:
+        print("As dependências da IA não estão instaladas.")
+        print("Instale requirements.txt ou use a opção 2 do menu.")
+        return
+
+    except (ValueError, RuntimeError) as erro:
+        print(f"\nNão foi possível interpretar: {erro}")
+        print("Você pode tentar novamente ou usar a opção 2 do menu.")
+        return
+
+    restricoes = pedido["restricoes_nao_suportadas"]
+
+    if restricoes:
+        print("\nO pedido contém condições ainda não suportadas:")
+
+        for restricao in restricoes:
+            print(f"  - {restricao}")
+
+        print(
+            "Nenhuma busca ou alteração foi realizada. "
+            "Reformule o pedido considerando as limitações atuais."
+        )
+        return
+
+    solicitar_atividade(rotina, pedido=pedido)
 
 def main():
     try:
@@ -185,19 +345,24 @@ def main():
     while True:
         print("\n=== ASSISTENTE DE ROTINA ===")
         print("1 - Visualizar rotina e horários livres")
-        print("2 - Buscar horários para uma nova atividade")
+        print("2 - Buscar horários preenchendo os dados")
+        print("3 - Remover compromisso")
+        print("4 - Solicitar uma atividade com IA")
         print("0 - Sair")
 
-        opcao = ler_inteiro("Escolha uma opção: ", 0, 2)
+        opcao = ler_inteiro("Escolha uma opção: ", 0, 4)
 
         if opcao == 1:
             mostrar_rotina(rotina)
         elif opcao == 2:
             solicitar_atividade(rotina)
+        elif opcao == 3:
+            solicitar_remocao(rotina)
+        elif opcao == 4:
+            solicitar_atividade_ia(rotina)
         else:
             print("Até a próxima!")
             break
-
 
 if __name__ == "__main__":
     main()

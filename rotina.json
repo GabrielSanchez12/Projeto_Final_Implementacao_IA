@@ -1,39 +1,75 @@
 {
   "disponibilidade": {
-    "segunda": {"inicio": "06:00", "fim": "23:00"},
-    "terca": {"inicio": "06:00", "fim": "23:00"},
-    "quarta": {"inicio": "06:00", "fim": "23:00"},
-    "quinta": {"inicio": "06:00", "fim": "23:00"},
-    "sexta": {"inicio": "06:00", "fim": "23:00"},
-    "sabado": {"inicio": "09:00", "fim": "23:00"},
-    "domingo": {"inicio": "09:00", "fim": "23:00"}
+    "segunda": {
+      "inicio": "06:00",
+      "fim": "23:00"
+    },
+    "terca": {
+      "inicio": "06:00",
+      "fim": "23:00"
+    },
+    "quarta": {
+      "inicio": "06:00",
+      "fim": "23:00"
+    },
+    "quinta": {
+      "inicio": "06:00",
+      "fim": "23:00"
+    },
+    "sexta": {
+      "inicio": "06:00",
+      "fim": "23:00"
+    },
+    "sabado": {
+      "inicio": "09:00",
+      "fim": "23:00"
+    },
+    "domingo": {
+      "inicio": "09:00",
+      "fim": "23:00"
+    }
   },
   "compromissos": [
-  {
-    "nome": "Trabalho",
-    "dias": ["segunda", "terca", "quarta", "quinta", "sexta"],
-    "inicio": "13:00",
-    "fim": "19:00"
-  },
-  {
-    "nome": "Academia",
-    "dias": ["segunda", "terca", "quinta", "sexta"],
-    "inicio": "20:00",
-    "fim": "21:00"
-  },
-  {
-    "nome": "Faculdade",
-    "dias": ["terca", "quinta", "sexta"],
-    "inicio": "08:00",
-    "fim": "10:00"
-  },
-  {
-    "nome": "Tempo com a família",
-    "dias": ["domingo"],
-    "inicio": "12:00",
-    "fim": "16:00"
-  }
-]
-
-
+    {
+      "nome": "Trabalho",
+      "dias": [
+        "segunda",
+        "terca",
+        "quarta",
+        "quinta",
+        "sexta"
+      ],
+      "inicio": "13:00",
+      "fim": "19:00"
+    },
+    {
+      "nome": "Academia",
+      "dias": [
+        "segunda",
+        "terca",
+        "quinta",
+        "sexta"
+      ],
+      "inicio": "20:00",
+      "fim": "21:00"
+    },
+    {
+      "nome": "Faculdade",
+      "dias": [
+        "terca",
+        "quinta",
+        "sexta"
+      ],
+      "inicio": "08:00",
+      "fim": "10:00"
+    },
+    {
+      "nome": "Tempo com a família",
+      "dias": [
+        "domingo"
+      ],
+      "inicio": "12:00",
+      "fim": "16:00"
+    }
+  ]
 }

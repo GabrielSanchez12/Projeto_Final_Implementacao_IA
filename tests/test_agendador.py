@@ -1,5 +1,7 @@
 import unittest
 from copy import deepcopy
+import tempfile
+from pathlib import Path
 
 from agendador import (
     buscar_sugestoes,
@@ -7,6 +9,9 @@ from agendador import (
     horario_para_minutos,
     minutos_para_horario,
     obter_intervalos_livres,
+    carregar_rotina,
+    confirmar_sugestao,
+    remover_compromisso,
 )
 
 
@@ -189,6 +194,123 @@ class TestAgendador(unittest.TestCase):
 
         self.assertEqual(self.rotina, original)
 
+    def test_confirmar_e_recarregar_atividade(self):
+        sugestao = buscar_sugestoes(
+            self.rotina, 60, 2, "noite"
+        )[0]
+
+        quantidade_anterior = len(self.rotina["compromissos"])
+
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "rotina.json"
+
+            confirmar_sugestao(
+                self.rotina, "Cerâmica", sugestao, caminho
+            )
+
+            rotina_salva = carregar_rotina(caminho)
+
+        self.assertEqual(rotina_salva, self.rotina)
+        self.assertEqual(
+            len(rotina_salva["compromissos"]),
+            quantidade_anterior + 2,
+        )
+
+        novas = rotina_salva["compromissos"][-2:]
+
+        for compromisso, sessao in zip(novas, sugestao["sessoes"]):
+            self.assertEqual(compromisso["nome"], "Cerâmica")
+            self.assertEqual(compromisso["dias"], [sessao["dia"]])
+            self.assertEqual(compromisso["inicio"], sessao["inicio"])
+            self.assertEqual(compromisso["fim"], sessao["fim"])
+
+    def test_impede_confirmar_mesma_sugestao_duas_vezes(self):
+        sugestao = buscar_sugestoes(
+            self.rotina, 60, 2, "noite"
+        )[0]
+
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "rotina.json"
+
+            confirmar_sugestao(
+                self.rotina, "Cerâmica", sugestao, caminho
+            )
+
+            original = deepcopy(self.rotina)
+            conteudo_original = caminho.read_bytes()
+
+            with self.assertRaises(ValueError):
+                confirmar_sugestao(
+                    self.rotina, "Cerâmica", sugestao, caminho
+                )
+
+            self.assertEqual(self.rotina, original)
+            self.assertEqual(caminho.read_bytes(), conteudo_original)
+
+    def test_falha_ao_salvar_preserva_rotina_em_memoria(self):
+        sugestao = buscar_sugestoes(
+            self.rotina, 60, 2, "noite"
+        )[0]
+
+        original = deepcopy(self.rotina)
+
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "pasta_inexistente" / "rotina.json"
+
+            with self.assertRaises(OSError):
+                confirmar_sugestao(
+                    self.rotina, "Cerâmica", sugestao, caminho
+                )
+
+        self.assertEqual(self.rotina, original)
+
+    def test_remover_compromisso_e_salvar(self):
+        original = deepcopy(self.rotina)
+
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "rotina.json"
+
+            removido = remover_compromisso(self.rotina, 0, caminho)
+            rotina_salva = carregar_rotina(caminho)
+
+        self.assertEqual(removido, original["compromissos"][0])
+        self.assertEqual(
+            self.rotina["compromissos"],
+            original["compromissos"][1:],
+        )
+        self.assertEqual(rotina_salva, self.rotina)
+
+        # O trabalho foi removido de todos os dias da entrada.
+        self.assertEqual(
+            obter_intervalos_livres(self.rotina, "terca"),
+            [(480, 1320)],
+        )
+
+    def test_remocao_rejeita_indice_invalido(self):
+        original = deepcopy(self.rotina)
+
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "rotina.json"
+
+            for indice in (-1, len(self.rotina["compromissos"])):
+                with self.subTest(indice=indice):
+                    with self.assertRaises(ValueError):
+                        remover_compromisso(self.rotina, indice, caminho)
+
+            self.assertFalse(caminho.exists())
+
+        self.assertEqual(self.rotina, original)
+
+    def test_falha_ao_salvar_remocao_preserva_rotina(self):
+        original = deepcopy(self.rotina)
+
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "pasta_inexistente" / "rotina.json"
+
+            with self.assertRaises(OSError):
+                remover_compromisso(self.rotina, 0, caminho)
+
+        self.assertEqual(self.rotina, original)
 
 if __name__ == "__main__":
     unittest.main()

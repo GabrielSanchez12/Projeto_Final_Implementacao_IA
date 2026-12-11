@@ -1,7 +1,8 @@
 import json
 from itertools import combinations, product
 from pathlib import Path
-
+import tempfile
+from copy import deepcopy
 
 DIAS = (
     "segunda",
@@ -178,3 +179,106 @@ def buscar_sugestoes(rotina, duracao, frequencia, periodo="qualquer"):
     sugestoes.sort(key=lambda sugestao: -sugestao["pontuacao"])
 
     return sugestoes[:3]
+
+def salvar_rotina(rotina, caminho=None):
+    """Salva primeiro em um arquivo temporário e depois substitui o original."""
+    if caminho is None:
+        caminho = Path(__file__).resolve().with_name("rotina.json")
+    else:
+        caminho = Path(caminho)
+
+    temporario = None
+
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=caminho.parent,
+            suffix=".tmp",
+            delete=False,
+        ) as arquivo:
+            temporario = Path(arquivo.name)
+            json.dump(rotina, arquivo, ensure_ascii=False, indent=2)
+            arquivo.write("\n")
+
+        temporario.replace(caminho)
+
+    finally:
+        if temporario is not None:
+            temporario.unlink(missing_ok=True)
+
+
+def confirmar_sugestao(rotina, nome, sugestao, caminho=None):
+    """Valida as sessões novamente e salva a atividade na rotina."""
+    nome = nome.strip()
+
+    if not nome:
+        raise ValueError("O nome da atividade não pode ficar vazio.")
+
+    sessoes = sugestao.get("sessoes", [])
+
+    if not sessoes:
+        raise ValueError("A sugestão não contém sessões.")
+
+    # Só alteramos a rotina original depois de salvar com sucesso.
+    nova_rotina = deepcopy(rotina)
+    dias_utilizados = set()
+
+    for sessao in sessoes:
+        dia = sessao["dia"]
+
+        if dia not in DIAS:
+            raise ValueError("A sugestão contém um dia inválido.")
+
+        if dia in dias_utilizados:
+            raise ValueError("As sessões devem ocorrer em dias diferentes.")
+
+        inicio = horario_para_minutos(sessao["inicio"])
+        fim = horario_para_minutos(sessao["fim"])
+
+        if inicio >= fim:
+            raise ValueError("A sessão deve começar antes de terminar.")
+
+        livres = obter_intervalos_livres(nova_rotina, dia)
+
+        cabe_no_intervalo = any(
+            inicio_livre <= inicio and fim <= fim_livre
+            for inicio_livre, fim_livre in livres
+        )
+
+        if not cabe_no_intervalo:
+            raise ValueError(
+                f"A sessão de {dia} não está mais disponível. "
+                "Faça uma nova busca."
+            )
+
+        nova_rotina["compromissos"].append({
+            "nome": nome,
+            "dias": [dia],
+            "inicio": minutos_para_horario(inicio),
+            "fim": minutos_para_horario(fim),
+        })
+
+        dias_utilizados.add(dia)
+
+    salvar_rotina(nova_rotina, caminho)
+
+    rotina.clear()
+    rotina.update(nova_rotina)
+
+def remover_compromisso(rotina, indice, caminho=None):
+    """Remove uma entrada e salva antes de atualizar a rotina em memória."""
+    compromissos = rotina["compromissos"]
+
+    if type(indice) is not int or not 0 <= indice < len(compromissos):
+        raise ValueError("Compromisso inválido.")
+
+    nova_rotina = deepcopy(rotina)
+    removido = nova_rotina["compromissos"].pop(indice)
+
+    salvar_rotina(nova_rotina, caminho)
+
+    rotina.clear()
+    rotina.update(nova_rotina)
+
+    return removido
