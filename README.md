@@ -1,6 +1,6 @@
 # Assistente de Rotina
 
-Protótipo desenvolvido para o projeto final da disciplina de Inteligência Artificial.
+Protótipo desenvolvido como o projeto final da disciplina de Inteligência Artificial.
 
 O projeto ajuda o usuário a encaixar novas atividades em sua rotina, considerando os compromissos existentes, os horários disponíveis e suas preferências. A IA interpreta o pedido em linguagem natural; o código Python calcula os horários livres e gera as sugestões.
 
