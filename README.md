@@ -120,7 +120,7 @@ O projeto possui **35 testes**, que verificam o agendamento, a gravação e remo
 
 Os testes usam dados próprios e arquivos temporários. As respostas da IA são simuladas, sem chamadas à API ou alterações na rotina real.
 
-## Limitações do protótipo
+## Limitações do projeto
 
 A agenda representa uma semana recorrente, sem datas específicas. Os horários sugeridos começam a cada 30 minutos, e o período escolhido é uma preferência: sugestões em outros períodos podem aparecer quando necessário.
 
